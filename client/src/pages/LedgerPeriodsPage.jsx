@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CalendarRange, ChevronLeft, Plus, Lock, Clock, Download } from 'lucide-react';
 import { useFinanceStore, filterRecords } from '../store/useFinanceStore';
 import api, { errorMessage } from '../api/client';
-import { formatDate, toDateInput } from '../utils/format';
+import { toDateInput } from '../utils/format';
 import { useCan } from '../utils/permissions';
 import PageHeader from '../components/common/PageHeader';
 import LedgerTable from '../components/ledger/LedgerTable';
@@ -11,9 +11,29 @@ import { buttonClass } from '../components/common/Field';
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 
+// Period boundaries are stored as UTC calendar dates (e.g. 30-Nov 23:59:59Z),
+// so show them in UTC — local time would push the end date into the next day.
+const formatPeriodDate = (value) =>
+  new Date(value).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+// Defaults for closing a period: end on the last day of its start month,
+// next period opens on the 1st of the following month.
+function closeDefaults(active) {
+  const s = new Date(active.startDate);
+  const y = s.getUTCFullYear();
+  const m = s.getUTCMonth();
+  const end = new Date(Date.UTC(y, m + 1, 0));
+  const next = new Date(Date.UTC(y, m + 1, 1));
+  return {
+    endDate: end.toISOString().slice(0, 10),
+    nextStartDate: next.toISOString().slice(0, 10),
+    nextLabel: next.toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+  };
+}
+
 function periodRange(p) {
-  const start = formatDate(p.startDate);
-  const end = p.endDate ? formatDate(p.endDate) : 'present';
+  const start = formatPeriodDate(p.startDate);
+  const end = p.endDate ? formatPeriodDate(p.endDate) : 'present';
   return `${start} – ${end}`;
 }
 
@@ -171,9 +191,10 @@ function NewPeriodForm({ onSave, onCancel }) {
 // ── Close Period modal ────────────────────────────────────────────────────────
 
 function ClosePeriodForm({ active, onSave, onCancel }) {
-  const [endDate, setEndDate] = useState('2026-10-31');
-  const [nextLabel, setNextLabel] = useState('December 2026');
-  const [nextStartDate, setNextStartDate] = useState('2026-11-01');
+  const defaults = closeDefaults(active);
+  const [endDate, setEndDate] = useState(defaults.endDate);
+  const [nextLabel, setNextLabel] = useState(defaults.nextLabel);
+  const [nextStartDate, setNextStartDate] = useState(defaults.nextStartDate);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -292,12 +313,12 @@ export default function LedgerPeriodsPage() {
                 <CalendarRange className="h-8 w-8 text-indigo-500 shrink-0" />
                 <div>
                   <div className="font-semibold text-slate-900">{active.label}</div>
-                  <div className="text-sm text-slate-500">Started {formatDate(active.startDate)} · ongoing</div>
-                  <div className="mt-0.5 text-xs text-slate-400">Only records from {formatDate(active.startDate)} onward appear in the vendor ledger.</div>
+                  <div className="text-sm text-slate-500">Started {formatPeriodDate(active.startDate)} · ongoing</div>
+                  <div className="mt-0.5 text-xs text-slate-400">Only records from {formatPeriodDate(active.startDate)} onward appear in the vendor ledger.</div>
                   {active.scheduledEndDate && (
                     <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700">
                       <Clock className="h-3 w-3" />
-                      Auto-closes {formatDate(active.scheduledEndDate)} at 11:59 PM · next: {active.nextPeriodLabel}
+                      Auto-closes {formatPeriodDate(active.scheduledEndDate)} at 11:59 PM · next: {active.nextPeriodLabel}
                     </div>
                   )}
                 </div>

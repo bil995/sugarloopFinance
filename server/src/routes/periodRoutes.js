@@ -48,7 +48,12 @@ router.patch('/:id/close', requireAdmin, async (req, res) => {
   if (period.endDate) throw httpError(400, 'Period is already closed');
   const { endDate, nextLabel, nextStartDate } = req.body;
   if (!endDate || !nextLabel || !nextStartDate) throw httpError(400, 'endDate, nextLabel and nextStartDate are required');
-  period.endDate = new Date(endDate);
+  const end = new Date(endDate);
+  if (Number.isNaN(end.getTime()) || end < period.startDate) {
+    throw httpError(400, 'End date cannot be before the period start date');
+  }
+  if (new Date(nextStartDate) <= end) throw httpError(400, 'New period must start after the end date');
+  period.endDate = end;
   await period.save();
   // Safety snapshot — frozen copy of all records in this period.
   await createPeriodSnapshot(period).catch((err) => console.error('[snapshot] Failed:', err.message));
