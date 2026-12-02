@@ -7,6 +7,7 @@ import { useCan } from '../utils/permissions';
 import PageHeader from '../components/common/PageHeader';
 import LedgerTable from '../components/ledger/LedgerTable';
 import PeriodSummary from '../components/dashboard/PeriodSummary';
+import CategoryFilter from '../components/filters/CategoryFilter';
 import { buttonClass } from '../components/common/Field';
 
 // ── helpers ─────────────────────────────────────────────────────────────────
@@ -248,6 +249,9 @@ export default function LedgerPeriodsPage() {
   const periods = useFinanceStore((s) => s.periods);
   const allRecords = useFinanceStore((s) => s.records);
   const activePeriodStart = useFinanceStore((s) => s.activePeriodStart);
+  const selectedVendorId = useFinanceStore((s) => s.selectedVendorId);
+  const selectedCategory = useFinanceStore((s) => s.selectedCategory);
+  const selectedBranch = useFinanceStore((s) => s.selectedBranch);
   const createPeriod = useFinanceStore((s) => s.createPeriod);
   const closePeriod = useFinanceStore((s) => s.closePeriod);
   const can = useCan();
@@ -259,12 +263,15 @@ export default function LedgerPeriodsPage() {
   const active = periods.find((p) => !p.endDate);
   const archived = periods.filter((p) => p.endDate).sort((a, b) => new Date(b.startDate) - new Date(a.startDate));
 
-  const activeRecords = filterRecords(allRecords, { from: activePeriodStart });
+  // Records for a period, narrowed by the selected vendor/category/branch chips.
+  const periodRecords = (from, to) =>
+    filterRecords(allRecords, { vendorId: selectedVendorId, category: selectedCategory, branch: selectedBranch, from, to });
+  const activeRecords = periodRecords(activePeriodStart || '', '');
 
   if (browsing) {
     const from = toDateInput(browsing.startDate);
     const to = toDateInput(browsing.endDate);
-    const browsingRecords = filterRecords(allRecords, { from, to });
+    const browsingRecords = periodRecords(from, to);
     return (
       <>
         <button
@@ -277,6 +284,7 @@ export default function LedgerPeriodsPage() {
           title={browsing.label}
           subtitle={`Archive · ${periodRange(browsing)}`}
         />
+        <CategoryFilter from={from} to={to} />
         <PeriodSummary records={browsingRecords} />
         <LedgerTable
           from={from}
@@ -360,7 +368,12 @@ export default function LedgerPeriodsPage() {
       </section>
 
       {/* Active period summary stats */}
-      {active && <PeriodSummary records={activeRecords} />}
+      {active && (
+        <>
+          <CategoryFilter from={activePeriodStart || ''} to="" />
+          <PeriodSummary records={activeRecords} />
+        </>
+      )}
 
       {/* Archived periods */}
       <section className="rounded-xl border border-slate-200 bg-white">

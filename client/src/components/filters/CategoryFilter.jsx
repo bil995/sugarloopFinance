@@ -2,7 +2,8 @@ import { useFinanceStore, filterRecords } from '../../store/useFinanceStore';
 import { CATEGORIES, CATEGORY_KEYS, BILL_BRANCHES } from '../../utils/categories';
 
 // Category tag chips with live record counts (respecting the vendor + period filter).
-export default function CategoryFilter() {
+// Pass `from`/`to` (YYYY-MM-DD) to count within a specific period instead.
+export default function CategoryFilter({ from: fromProp, to: toProp } = {}) {
   const records = useFinanceStore((s) => s.records);
   const selectedVendorId = useFinanceStore((s) => s.selectedVendorId);
   const selectedCategory = useFinanceStore((s) => s.selectedCategory);
@@ -12,8 +13,8 @@ export default function CategoryFilter() {
   const activePeriodStart = useFinanceStore((s) => s.activePeriodStart);
   const dateRange = useFinanceStore((s) => s.dateRange);
 
-  const from = dateRange.from || activePeriodStart || '';
-  const to = dateRange.to;
+  const from = fromProp ?? (dateRange.from || activePeriodStart || '');
+  const to = toProp ?? dateRange.to;
   const vendorRecords = filterRecords(records, { vendorId: selectedVendorId, from, to });
   const countFor = (key) => vendorRecords.filter((r) => r.category === key).length;
   const branchRecords = vendorRecords.filter((r) => r.category === 'BRANCHES');
